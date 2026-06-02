@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Python Script Runner API</title>
+<style>
+ :root{font-family:system-ui,sans-serif}body{margin:0;background:#0d1117;color:#e6edf3}
+ header{padding:1.2rem;text-align:center}h1{margin:0;font-size:1.5rem}.sub{color:#8b97a7;font-size:.85rem}
+ .wrap{max-width:840px;margin:0 auto;padding:0 1rem 3rem}
+ .card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:1rem;margin:1rem 0}
+ input,textarea{width:100%;box-sizing:border-box;padding:.6rem;border-radius:8px;border:1px solid #30363d;background:#0b0f16;color:#fff;font-family:ui-monospace,monospace}
+ textarea{height:200px}
+ button{padding:.55rem 1.2rem;border:0;border-radius:8px;background:#1f6feb;color:#fff;font-weight:600;cursor:pointer}
+ pre{background:#0b0f16;border:1px solid #30363d;border-radius:8px;padding:.8rem;overflow:auto;white-space:pre-wrap}
+ code{background:#0b0f16;padding:.1rem .3rem;border-radius:4px}
+ .pill{font-size:.75rem;padding:.1rem .5rem;border-radius:999px}
+</style></head><body>
+<header><h1>⚙️ Python Script Runner API</h1><div class="sub">Secure REST execution dispatch · Cloudflare Workers</div></header>
+<div class="wrap">
+ <div class="card">
+  <strong>Status:</strong> <span id="status" class="pill">checking…</span>
+  <p class="sub">This Worker exposes a secure REST API. Execution is delegated to a sandboxed runner set via <code>CONTAINER_RUN_URL</code>. When unset, <code>/api/run</code> validates the job and returns <code>501</code>.</p>
+ </div>
+ <div class="card">
+  <h3>Playground</h3>
+  <input id="key" type="password" placeholder="API key (Bearer token)"/>
+  <textarea id="src" placeholder="print('hello from PSRA')">print("hello from PSRA")</textarea>
+  <input id="args" placeholder="args (comma-separated, optional)"/>
+  <p><button id="run">POST /api/run</button></p>
+  <pre id="out">—</pre>
+ </div>
+ <div class="card">
+  <h3>API</h3>
+  <pre>GET  /api/health                 # { ok, runner: configured|not-configured }
+POST /api/run                    # Authorization: Bearer &lt;API_KEY&gt;
+  { "source": "print(1)" }       # inline code
+  { "url": "https://.../x.py" }  # or a raw .py URL
+  optional: args[], stdin, timeoutMs
+Runner contract: receives {source,url,args,stdin,timeoutMs}, returns {exitCode,stdout,stderr,durationMs}</pre>
+ </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+fetch("/api/health").then(r=>r.json()).then(d=>{const s=$("status");s.textContent="runner: "+d.runner;s.style.background=d.runner==="configured"?"#238636":"#9e6a03";});
+$("run").onclick=async()=>{
+ $("out").textContent="Running…";
+ const args=$("args").value.split(",").map(s=>s.trim()).filter(Boolean);
+ const r=await fetch("/api/run",{method:"POST",headers:{"content-type":"application/json","Authorization":"Bearer "+$("key").value},body:JSON.stringify({source:$("src").value,args})});
+ $("out").textContent=JSON.stringify(await r.json(),null,2);
+};
+</script>
+</body></html>

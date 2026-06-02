@@ -1,54 +1,39 @@
-# Python Script Runner API
+# Python Script Runner API (PSRA)
 
-**Category**: API Server
+A secure REST API on Cloudflare Workers for executing Python scripts. The Worker handles
+authentication, validation, and job dispatch; actual execution is delegated to a sandboxed
+runner (Cloudflare Container, Python Worker, or external service) via `CONTAINER_RUN_URL`.
 
-A secure REST API server for executing Python scripts remotely with authentication, rate limiting, and AI-powered output analysis.
+> **v1 scope:** the full authenticated API surface is implemented and production-ready.
+> Plugging in an execution backend is the remaining step — until `CONTAINER_RUN_URL` is set,
+> `/api/run` validates and accepts the job, then returns `501` (it has nowhere to run it).
+> This separation keeps the untrusted code-execution sandbox out of the Worker isolate by design.
 
-## Features (Planned)
-- Execute Python scripts via REST API
-- Script sandboxing and security
-- Rate limiting per API key
-- AI-powered output analysis and error explanations
-- Webhook notifications on completion
-- Queue management for long-running scripts
-- Script argument validation
+## Features
+- Bearer-token auth on all `/api/*` routes (except health)
+- Input validation: inline `source` or raw `url`, size limits, https-only, typed args
+- Pluggable runner dispatch with a clear contract
+- Built-in playground UI
 
-## Tech Stack
-- Node.js + Fastify/Express
-- Cloudflare Workers for edge deployment
-- AI Gateway for rate limiting
-- Workers AI for error analysis
-- Docker for script isolation
-
-## Getting Started
-
+## Run
 ```bash
 npm install
+cp .dev.vars.example .dev.vars   # set API_KEY (and CONTAINER_RUN_URL if you have a runner)
 npm run dev
 ```
 
-## API Endpoints
-
-```
-POST /api/run/:scriptName     # Execute a script
-GET  /api/scripts             # List available scripts
-GET  /api/status/:jobId       # Check job status
-GET  /api/output/:jobId       # Get job output
+## Deploy
+```bash
+wrangler secret put API_KEY
+wrangler secret put CONTAINER_RUN_URL   # optional, your runner endpoint
+npm run deploy
 ```
 
-## Project Structure
+## API
+- `GET  /api/health` → `{ ok, runner }`
+- `POST /api/run` (Bearer auth) → dispatches `{source|url, args?, stdin?, timeoutMs?}`
 
-```
-PSRA/
-├── src/
-│   ├── routes/         # API routes
-│   ├── middleware/     # Auth, rate limiting
-│   └── services/       # Script execution
-├── scripts/            # Python scripts
-├── config/
-└── package.json
-```
+**Runner contract:** your backend receives `{source,url,args,stdin,timeoutMs}` and returns `{exitCode,stdout,stderr,durationMs}`.
 
-## License
-
-MIT
+## Stack
+Cloudflare Workers · Hono · (pluggable Python execution backend)
